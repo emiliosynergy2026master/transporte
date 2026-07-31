@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Rotación ABC y Cobertura de Productos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f3f4f6; --bg2:#e9ebee; --panel:#ffffff; --panel2:#f4f5f7;
+  --border:#dde1e6; --border-soft:#e8eaed;
+  --text:#1b232c; --text-dim:#5b6672; --text-faint:#8993a1;
+  --amber:#c9701a; --amber-soft:#fbe9d6;
+  --steel:#2b6cb0; --steel-soft:#dbe7f5;
+  --teal:#1f9d73; --teal-soft:#d9f2e8;
+  --burnt:#c1502c; --burnt-soft:#fbe2d6;
+  --red:#b3261e; --red-soft:#fbdcd9;
+  --mono:'IBM Plex Mono',monospace; --display:'Space Grotesk',sans-serif; --body:'Inter',sans-serif;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--body);}
+body{-webkit-font-smoothing:antialiased;}
+::selection{background:var(--amber);color:#fff;}
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:#c7cdd4;border-radius:6px;}
+::-webkit-scrollbar-thumb:hover{background:#aab1ba;}
+
+a{color:var(--steel);}
+button, select, input{font-family:var(--body);}
+:focus-visible{outline:2px solid var(--amber);outline-offset:1px;}
+
+#app{max-width:1500px;margin:0 auto;padding:0 20px 60px;}
+
+/* ---------- HEADER ---------- */
+header.top{
+  padding:28px 0 20px; border-bottom:1px solid var(--border);
+  display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap;
+}
+.brand-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--amber);text-transform:uppercase;margin-bottom:6px;}
+h1{font-family:var(--display);font-weight:600;font-size:28px;margin:0 0 4px;letter-spacing:-0.01em;color:#12181f;}
+.subtitle{color:var(--text-dim);font-size:13.5px;max-width:640px;line-height:1.5;}
+
+.upload-zone{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.file-btn{
+  background:var(--amber); color:#fff; border:none; font-weight:600; font-size:13.5px;
+  padding:11px 20px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:8px;
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.file-btn:hover{transform:translateY(-1px); box-shadow:0 4px 14px rgba(201,112,26,.25);}
+.file-btn:active{transform:translateY(0);}
+.file-status{font-family:var(--mono);font-size:11.5px;color:var(--text-faint);text-align:right;}
+.file-status.ok{color:var(--teal);}
+.file-status.warn{color:var(--red);}
+.header-meta{
+  font-family:var(--mono); font-size:11px; color:var(--text-faint); text-align:right;
+  display:flex; align-items:center; gap:6px; white-space:nowrap; margin-bottom:2px;
+}
+.meta-sep{color:var(--border);}
+#fileInput{display:none;}
+
+/* ---------- EMPTY STATE ---------- */
+.empty-state{
+  margin-top:60px; padding:60px 40px; text-align:center; border:1px dashed var(--border);
+  border-radius:var(--radius); background:var(--panel);
+}
+.empty-state .rack{font-family:var(--mono);font-size:11px;color:var(--text-faint);letter-spacing:.1em;margin-bottom:14px;}
+.empty-state h2{font-family:var(--display);font-size:20px;font-weight:600;margin:0 0 10px;}
+.empty-state p{color:var(--text-dim);font-size:13.5px;max-width:480px;margin:0 auto 20px;line-height:1.6;}
+
+/* ---------- SECTIONS ---------- */
+section.panel{
+  background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+  margin-top:20px; padding:20px 22px; box-shadow:0 1px 2px rgba(20,25,32,.04);
+}
+.panel-title{
+  font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--text-faint); margin:0 0 6px; display:flex; align-items:center; gap:10px;
+}
+.panel-title::after{content:'';flex:1;height:1px;background:var(--border);}
+.panel-help{color:var(--text-dim); font-size:12px; margin:0 0 16px; line-height:1.5;}
+
+/* ---------- FILTER GRID ---------- */
+.filters-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px 18px;}
+.field label{display:flex; align-items:center; gap:5px; font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;font-weight:600;}
+.field select, .field input[type=number]{
+  width:100%; background:var(--panel2); border:1px solid var(--border); color:var(--text);
+  padding:8px 10px; border-radius:6px; font-size:13px;
+}
+.field select:hover, .field input:hover{border-color:#b7bec6;}
+.help-dot{
+  width:15px;height:15px;border-radius:50%;background:var(--border);color:var(--text-dim);
+  font-size:10px;display:inline-flex;align-items:center;justify-content:center;cursor:help;font-weight:700;
+  position:relative; text-transform:none; letter-spacing:0;
+}
+.help-dot .tip{
+  display:none; position:absolute; bottom:130%; left:50%; transform:translateX(-50%);
+  background:#20262e; color:#fff; padding:10px 12px; border-radius:8px; font-size:11.5px;
+  width:260px; line-height:1.5; z-index:20; font-weight:400; text-transform:none; box-shadow:0 6px 20px rgba(0,0,0,.2);
+}
+.help-dot:hover .tip{display:block;}
+
+.chipset{display:flex; flex-wrap:wrap; gap:8px;}
+.chipbtn{
+  padding:7px 14px; border-radius:100px; border:1.5px solid var(--border); background:var(--panel2);
+  font-size:12.5px; color:var(--text-dim); cursor:pointer; user-select:none; transition:.12s; font-weight:600;
+}
+.chipbtn:hover{border-color:#b7bec6;}
+.chipbtn.active{color:#fff; border-color:var(--amber); background:var(--amber);}
+.chipbtn.all-btn{border-style:dashed;}
+.chipbtn.all-btn.active{background:var(--text); border-color:var(--text);}
+.chipbtn.class-AA.active{border-color:var(--teal); background:var(--teal);}
+.chipbtn.class-A.active{border-color:var(--steel); background:var(--steel);}
+.chipbtn.class-B.active{border-color:var(--amber); background:var(--amber);}
+.chipbtn.class-C.active{border-color:var(--burnt); background:var(--burnt);}
+.chipbtn.class-D.active{border-color:var(--red); background:var(--red);}
+
+.periodbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+.pbtn{
+  padding:7px 13px; border-radius:6px; border:1.5px solid var(--border); background:var(--panel2);
+  color:var(--text-dim); font-size:12.5px; cursor:pointer; font-family:var(--mono); font-weight:600;
+}
+.pbtn.active{background:var(--amber); color:#fff; border-color:var(--amber);}
+.custom-n{width:60px; margin-left:4px;}
+
+.threshold-row{display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end;}
+.threshold-item{display:flex; flex-direction:column; gap:6px; min-width:90px;}
+.threshold-item label{font-family:var(--mono); font-size:11px; font-weight:600;}
+.threshold-item input{width:100%; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:13px;}
+.thr-AA label{color:var(--teal);} .thr-A label{color:var(--steel);} .thr-B label{color:var(--amber);}
+.thr-C label{color:var(--burnt);} .thr-D label{color:var(--red);}
+.sum-indicator{font-family:var(--mono); font-size:13px; font-weight:700; padding:9px 14px; border-radius:6px; border:1.5px solid var(--teal); color:var(--teal); background:var(--teal-soft);}
+.sum-indicator.bad{border-color:var(--red); color:var(--red); background:var(--red-soft);}
+
+.reset-link{font-size:11.5px; color:var(--text-faint); cursor:pointer; text-decoration:underline; margin-left:auto;}
+
+/* ---------- SUMMARY CARDS ---------- */
+.summary-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px;}
+.card{background:var(--panel2); border:1px solid var(--border-soft); border-radius:8px; padding:14px 16px;}
+.card .label{font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); margin-bottom:8px; font-weight:600;}
+.card .value{font-family:var(--mono); font-size:22px; font-weight:600; color:var(--text);}
+.card .sub{font-size:11px; color:var(--text-dim); margin-top:4px;}
+
+.rackbar{margin-top:18px;}
+.rackbar-track{display:flex; height:34px; border-radius:6px; overflow:hidden; border:1px solid var(--border);}
+.rackbar-seg{display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11px; color:#fff; font-weight:700; transition:width .3s ease;}
+.rackbar-legend{display:flex; gap:16px; margin-top:10px; flex-wrap:wrap;}
+.rackbar-legend .item{display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-dim);}
+.rackbar-legend .dot{width:9px;height:9px;border-radius:2px;}
+
+/* ---------- CHARTS ---------- */
+.charts-grid{display:grid; grid-template-columns:1.6fr 1fr; gap:28px; align-items:center;}
+@media(max-width:900px){.charts-grid{grid-template-columns:1fr;}}
+.chart-caption{font-size:11.5px; color:var(--text-faint); text-align:center; margin-top:8px;}
+
+/* ---------- INDICADORES TAB ---------- */
+.charts-grid-2col{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+@media(max-width:900px){.charts-grid-2col{grid-template-columns:1fr;}}
+.chart-panel{background:var(--panel2); border:1px solid var(--border-soft); border-radius:8px; padding:16px 18px;}
+.chart-panel-title{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); font-weight:700; margin-bottom:14px;}
+.hbar-list{display:flex; flex-direction:column; gap:10px;}
+.hbar-row{display:flex; align-items:center; gap:10px;}
+.hbar-label{width:130px; flex-shrink:0; font-size:11.5px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hbar-track{flex:1; height:16px; background:var(--border-soft); border-radius:4px; overflow:hidden;}
+.hbar-fill{height:100%; border-radius:4px; transition:width .3s ease;}
+.hbar-value{width:110px; flex-shrink:0; text-align:right; font-family:var(--mono); font-size:11.5px; color:var(--text); font-weight:600;}
+.chart-empty{padding:30px; text-align:center; color:var(--text-faint); font-size:12.5px;}
+.donut-wrap{display:flex; flex-direction:column; align-items:center; gap:14px;}
+.donut{width:200px; height:200px; border-radius:50%; position:relative;}
+.donut-center{position:absolute; inset:26px; background:var(--panel); border-radius:50%; display:flex; align-items:center; justify-content:center; flex-direction:column;}
+.donut-center b{font-family:var(--mono); font-size:20px;}
+.donut-center span{font-size:10.5px; color:var(--text-faint);}
+.donut-legend{display:flex; flex-direction:column; gap:6px; width:100%;}
+.donut-legend .item{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-dim); justify-content:space-between;}
+.donut-legend .item .left{display:flex; align-items:center; gap:8px;}
+.donut-legend .dot{width:10px;height:10px;border-radius:2px;}
+
+/* ---------- TABLE TOOLBAR ---------- */
+.table-toolbar{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;}
+.search-box{
+  background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:8px 12px;
+  color:var(--text); font-size:13px; width:260px;
+}
+.tool-right{display:flex; gap:10px; align-items:center;}
+.export-btn{
+  background:transparent; border:1.5px solid var(--teal); color:var(--teal); font-weight:600; font-size:12.5px;
+  padding:8px 14px; border-radius:6px; cursor:pointer; display:flex; gap:6px; align-items:center;
+}
+.export-btn:hover{background:var(--teal-soft);}
+.pagesize-select{background:var(--panel2); border:1px solid var(--border); color:var(--text-dim); border-radius:6px; padding:7px 8px; font-size:12px;}
+
+.tabs{display:flex; gap:4px; margin-bottom:16px;}
+.tab-btn{
+  padding:9px 16px; border-radius:6px 6px 0 0; border:1px solid var(--border); border-bottom:none;
+  background:var(--panel2); color:var(--text-faint); font-size:12.5px; font-weight:600; cursor:pointer;
+}
+.tab-btn.active{background:var(--panel); color:var(--amber); border-color:var(--amber);}
+
+/* ---------- TABLE ---------- */
+.table-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:8px;}
+table{width:100%; border-collapse:collapse; font-size:12.5px; min-width:1180px;}
+thead th{
+  position:sticky; top:0; background:var(--bg2); color:var(--text-dim); text-align:left; font-weight:700;
+  padding:10px 12px; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid var(--border);
+  white-space:nowrap; cursor:pointer; user-select:none;
+}
+thead th:hover{color:var(--amber);}
+thead th.sorted::after{content:' ▾'; color:var(--amber);}
+thead th.sorted.asc::after{content:' ▴';}
+tbody td{padding:8px 12px; border-bottom:1px solid var(--border-soft); white-space:nowrap; font-family:var(--mono); color:var(--text);}
+tbody td.txt{font-family:var(--body); white-space:normal; max-width:220px;}
+tbody tr:hover{background:var(--panel2);}
+.badge{padding:3px 9px; border-radius:100px; font-size:11px; font-weight:700; font-family:var(--mono); color:#fff;}
+.badge-AA{background:var(--teal);}
+.badge-A{background:var(--steel);}
+.badge-B{background:var(--amber);}
+.badge-C{background:var(--burnt);}
+.badge-D{background:var(--red);}
+.badge-est{padding:2px 8px;border-radius:4px;font-size:10.5px;font-family:var(--body);font-weight:700;}
+.est-Bueno{color:var(--teal);} .est-Dañado{color:var(--burnt);} .est-Malo{color:var(--red);} .est-Vencido{color:#8e44ad;}
+.dim{color:var(--text-faint);}
+.coverage-flag{color:var(--red); font-weight:700;}
+
+.pagination{display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:12px; color:var(--text-dim);}
+.pagination .pgbtns{display:flex; gap:6px;}
+.pgbtn{background:var(--panel2); border:1px solid var(--border); color:var(--text-dim); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:12px;}
+.pgbtn:disabled{opacity:.4; cursor:default;}
+.pgbtn.active{background:var(--amber); color:#fff; border-color:var(--amber);}
+
+footer.credits{margin-top:30px; text-align:center; color:var(--text-faint); font-size:11px; font-family:var(--mono);}
+.footer-author{margin-top:8px; padding-top:8px; border-top:1px solid var(--border-soft); color:var(--text-dim);}
+.hidden{display:none !important;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <div>
+      <div class="brand-eyebrow">Demand Planning · Rotación de Inventario</div>
+      <h1>Control de Rotación ABC y Cobertura de Productos</h1>
+      <div class="subtitle">Clasificación ABC de unidades vendidas, cobertura de stock y oportunidad de venta, por almacén, proveedor, familia y periodo — recalculado en el momento.</div>
+    </div>
+    <div class="upload-zone">
+      <div class="header-meta">
+        <span id="liveDate"></span>
+        <span class="meta-sep">·</span>
+        <span>Elaborado por: Emilio Amorín</span>
+      </div>
+      <button class="file-btn" id="btnUpload">⇪ Cargar archivo Excel</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <div class="file-status" id="fileStatus">Ningún archivo cargado todavía</div>
+    </div>
+  </header>
+
+  <div id="emptyState" class="empty-state">
+    <div class="rack">▤ ▤ ▤ ▤ ▤ ▤ ▤ ▤ ▤ ▤ ▤ ▤</div>
+    <h2>Carga el Excel de STOCK / MAESTRO / UNIDADES VENDIDAS</h2>
+    <p>El archivo debe tener 3 hojas: <b>STOCK</b>, <b>MAESTRO</b> y <b>UNIDADES VENDIDAS</b>, en el mismo formato que el archivo original. Puedes volver a cargar un Excel más adelante (por ejemplo el mes siguiente) y el dashboard recalculará todo automáticamente.</p>
+    <button class="file-btn" id="btnUpload2" style="margin:0 auto;">⇪ Seleccionar archivo</button>
+  </div>
+
+  <div id="dashboardBody" class="hidden">
+
+    <section class="panel">
+      <div class="panel-title">Alcance y periodo de análisis</div>
+      <div class="filters-grid">
+        <div class="field">
+          <label>Almacén</label>
+          <select id="fAlmacen"></select>
+        </div>
+        <div class="field">
+          <label>Año</label>
+          <select id="fAnio"></select>
+        </div>
+        <div class="field">
+          <label>Proveedor</label>
+          <select id="fProveedor"></select>
+        </div>
+        <div class="field">
+          <label>Familia</label>
+          <select id="fFamilia"></select>
+        </div>
+        <div class="field">
+          <label>Mes de corte (referencia)
+            <span class="help-dot">?<span class="tip">Es el mes que se toma como "hoy" para calcular la ventana de rotación y los meses sin rotar. Por defecto es el último mes con datos. Cámbialo si quieres simular el análisis como si estuvieras en un mes anterior (por ejemplo, revisar cómo se veía la rotación en marzo 2026).</span></span>
+          </label>
+          <select id="fMesCorte"></select>
+        </div>
+        <div class="field">
+          <label>Mín. meses sin rotar</label>
+          <input type="number" id="fMinSinRotar" value="0" min="0">
+        </div>
+      </div>
+
+      <div style="height:16px"></div>
+      <label style="display:block;font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;font-weight:600;">Ventana de rotación (últimos N meses)</label>
+      <div class="periodbar" id="periodBar">
+        <button class="pbtn" data-n="3">3 m</button>
+        <button class="pbtn" data-n="4">4 m</button>
+        <button class="pbtn" data-n="6">6 m</button>
+        <button class="pbtn" data-n="8">8 m</button>
+        <button class="pbtn active" data-n="12">12 m</button>
+        <button class="pbtn" data-n="18">18 m</button>
+        <button class="pbtn" data-n="all">Todo el histórico</button>
+        <span style="color:var(--text-faint);font-size:12px;">personalizado:</span>
+        <input type="number" class="custom-n" id="customN" min="1" placeholder="N">
+        <span class="reset-link" id="resetFilters">Restablecer filtros</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">Clasificación · nomenclatura ABC</div>
+      <p class="panel-help">Define qué % del total de unidades vendidas corresponde a cada clase. Los 5 campos deben sumar 100%.</p>
+      <div class="threshold-row">
+        <div class="threshold-item thr-AA"><label>AA %</label><input type="number" id="thAA" value="50" min="0" max="100"></div>
+        <div class="threshold-item thr-A"><label>A %</label><input type="number" id="thA" value="30" min="0" max="100"></div>
+        <div class="threshold-item thr-B"><label>B %</label><input type="number" id="thB" value="15" min="0" max="100"></div>
+        <div class="threshold-item thr-C"><label>C %</label><input type="number" id="thC" value="4" min="0" max="100"></div>
+        <div class="threshold-item thr-D"><label>D %</label><input type="number" id="thD" value="1" min="0" max="100"></div>
+        <div class="sum-indicator" id="sumIndicator">Suma: 100%</div>
+      </div>
+      <div style="height:18px"></div>
+      <label style="display:block;font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;font-weight:600;">Detalle de clase mostrado en la tabla (afecta el resumen)</label>
+      <div class="chipset" id="claseChips"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">Filtro de estado del SKU</div>
+      <p class="panel-help">Según prefijo del código: D- Dañado · MAL- Malo · V- Vencido · el resto Bueno.</p>
+      <div class="chipset" id="estadoChips"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">Resumen del alcance seleccionado</div>
+      <div class="summary-grid" id="summaryCards"></div>
+      <div class="rackbar">
+        <div class="rackbar-track" id="rackTrack"></div>
+        <div class="rackbar-legend" id="rackLegend"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="detalle">Detalle por SKU</button>
+        <button class="tab-btn" data-tab="comparativa">Comparativa por almacén (ABC independiente)</button>
+        <button class="tab-btn" data-tab="indicadores">Indicadores y KPI adicionales</button>
+      </div>
+
+      <div id="tabDetalle">
+        <div class="table-toolbar">
+          <input class="search-box" id="searchBox" placeholder="Buscar por SKU o nombre de artículo...">
+          <div class="tool-right">
+            <select class="pagesize-select" id="pageSizeSel">
+              <option value="50">50 / página</option>
+              <option value="100" selected>100 / página</option>
+              <option value="250">250 / página</option>
+              <option value="500">500 / página</option>
+            </select>
+            <button class="export-btn" id="exportBtn">⭳ Exportar a Excel</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="mainTable">
+            <thead><tr id="mainTableHead"></tr></thead>
+            <tbody id="mainTableBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="pgInfo"></span>
+          <div class="pgbtns" id="pgBtns"></div>
+        </div>
+      </div>
+
+      <div id="tabComparativa" class="hidden">
+        <div class="table-toolbar">
+          <p style="color:var(--text-dim); font-size:12.5px; margin:0;">Clase ABC calculada de forma independiente para cada almacén, usando el mismo periodo (Todo el histórico / Últimos N meses), umbrales y filtros de proveedor/familia/estado (el filtro de "Almacén" de arriba no aplica aquí). Se recalcula automáticamente al cambiar el periodo de rotación: un producto puede ser Clase A en el histórico completo y otra clase distinta al ver solo los últimos meses.</p>
+        </div>
+        <div class="table-toolbar">
+          <input class="search-box" id="compSearchBox" placeholder="Buscar por SKU o nombre de artículo...">
+          <div class="tool-right">
+            <button class="export-btn" id="exportCompBtn">⭳ Exportar a Excel</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="compTable">
+            <thead><tr id="compTableHead"></tr></thead>
+            <tbody id="compTableBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="pgInfoComp"></span>
+          <div class="pgbtns" id="pgBtnsComp"></div>
+        </div>
+      </div>
+
+      <div id="tabIndicadores" class="hidden">
+        <p class="panel-help" style="margin-top:0;">KPI y gráficos ejecutivos adicionales, calculados sobre el alcance definido arriba (Almacén, Año, Proveedor, Familia, Periodo y Estado). No dependen del filtro de Clase ni de "Mín. meses sin rotar", para mostrar siempre el panorama completo del alcance elegido.</p>
+        <div class="summary-grid" id="kpiGrid"></div>
+        <div style="height:26px"></div>
+        <div class="charts-grid-2col">
+          <div class="chart-panel">
+            <div class="chart-panel-title">Inventario valorizado por almacén</div>
+            <div id="chartValorAlmacen" class="hbar-list"></div>
+          </div>
+          <div class="chart-panel">
+            <div class="chart-panel-title">SKU por antigüedad sin rotar</div>
+            <div id="chartAging" class="hbar-list"></div>
+          </div>
+        </div>
+        <div style="height:20px"></div>
+        <div class="chart-panel">
+          <div class="chart-panel-title">Top 10 proveedores por valor de inventario</div>
+          <div id="chartTopProveedores" class="hbar-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">Curva de Pareto y distribución de valor</div>
+      <div class="charts-grid">
+        <div>
+          <div id="paretoChart"></div>
+          <div class="chart-caption">Top 20 SKU por unidades vendidas en el periodo — barras = unidades, línea = % acumulado</div>
+        </div>
+        <div class="donut-wrap">
+          <div class="donut" id="donutChart"><div class="donut-center"><b id="donutTotal">0</b><span>SKU</span></div></div>
+          <div class="donut-legend" id="donutLegend"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer class="credits">
+    <div>CONTROL DE ROTACIÓN ABC Y COBERTURA DE PRODUCTOS — cálculo 100% local en el navegador, ningún dato sale de esta página</div>
+    <div class="footer-author">Elaborado por: Emilio Amorín</div>
+  </footer>
+</div>
+
+<script>
+/* =========================================================
+   CONTROL DE ROTACION ABC - LOGICA
+   ========================================================= */
+const MONTH_LABELS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const CLASSES = ['AA','A','B','C','D'];
+const CLASS_COLORS = {AA:'#1f9d73', A:'#2b6cb0', B:'#c9701a', C:'#c1502c', D:'#b3261e'};
+
+let DB = null;
+let state = {
+  almacen:'ALL', anio:'ALL', proveedor:'ALL', familia:'ALL',
+  mesCorte:null, minSinRotar:0,
+  periodMode:'last', lastN:12,
+  shares:{aa:50, a:30, b:15, c:4, d:1},
+  clase:{AA:true,A:true,B:true,C:true,D:true},
+  estado:{Bueno:true,'Dañado':true,Malo:true,Vencido:true},
+  search:'', sortKey:'unidades', sortDir:'desc',
+  page:1, pageSize:100,
+  compPage:1, compSearch:''
+};
+
+function pad2(n){return String(n).padStart(2,'0');}
+function mkey(y,m){return y+'-'+pad2(m);}
+function monthLabel(y,m){return MONTH_LABELS[m-1]+' '+y;}
+function fmtNum(n, dec){
+  if(n===Infinity) return '∞';
+  if(n===null||n===undefined||isNaN(n)) return '0';
+  return n.toLocaleString('es-BO',{minimumFractionDigits:dec||0, maximumFractionDigits:dec||0});
+}
+function fmtMoney(n){return 'Bs. '+fmtNum(n,2);}
+
+/* ---------------- LIVE DATE/TIME IN HEADER ---------------- */
+function updateLiveDate(){
+  const el = document.getElementById('liveDate');
+  if(!el) return;
+  const now = new Date();
+  const datePart = now.toLocaleDateString('es-BO', {weekday:'long', day:'2-digit', month:'long', year:'numeric'});
+  const timePart = now.toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  el.textContent = datePart.charAt(0).toUpperCase()+datePart.slice(1)+' — '+timePart;
+}
+updateLiveDate();
+setInterval(updateLiveDate, 1000);
+
+/* ---------------- FILE PARSING ---------------- */
+document.getElementById('btnUpload').addEventListener('click',()=>document.getElementById('fileInput').click());
+document.getElementById('btnUpload2').addEventListener('click',()=>document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e)=>{
+  const f = e.target.files[0];
+  if(f) handleFile(f);
+});
+
+function setStatus(msg, cls){
+  const el = document.getElementById('fileStatus');
+  el.textContent = msg;
+  el.className = 'file-status'+(cls?(' '+cls):'');
+}
+
+function findSheet(wb, needle){
+  const names = wb.SheetNames;
+  let hit = names.find(n=>n.trim().toUpperCase()===needle.toUpperCase());
+  if(hit) return hit;
+  hit = names.find(n=>n.toUpperCase().includes(needle.toUpperCase()));
+  return hit;
+}
+
+function handleFile(file){
+  setStatus('Leyendo '+file.name+'...');
+  const reader = new FileReader();
+  reader.onload = function(evt){
+    let parsedDB = null;
+    try{
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const stockName = findSheet(wb,'STOCK');
+      const maestroName = findSheet(wb,'MAESTRO');
+      const uvName = findSheet(wb,'UNIDADES VENDIDAS');
+      if(!stockName || !maestroName || !uvName){
+        setStatus('No se encontraron las 3 hojas requeridas (STOCK, MAESTRO, UNIDADES VENDIDAS)', 'warn');
+        return;
+      }
+      parsedDB = buildDB(wb.Sheets[stockName], wb.Sheets[maestroName], wb.Sheets[uvName]);
+    }catch(err){
+      console.error(err);
+      setStatus('Error al leer el archivo: '+err.message, 'warn');
+      return;
+    }
+    // parsing succeeded — now initialize UI and render, isolated so a rendering
+    // glitch (e.g. a chart) can never hide the fact that data loaded correctly
+    try{
+      DB = parsedDB;
+      setStatus(file.name+' — '+DB.products.length.toLocaleString('es-BO')+' SKU cargados', 'ok');
+      initUIFromDB();
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('dashboardBody').classList.remove('hidden');
+      recompute();
+    }catch(err){
+      console.error(err);
+      setStatus('Archivo leído ('+DB.products.length+' SKU) pero hubo un error al dibujar el tablero: '+err.message, 'warn');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function estadoOf(sku){
+  const s = sku.toUpperCase();
+  if(s.startsWith('D-')) return 'Dañado';
+  if(s.startsWith('MAL-')) return 'Malo';
+  if(s.startsWith('V-')) return 'Vencido';
+  return 'Bueno';
+}
+
+function buildDB(stockSheet, maestroSheet, uvSheet){
+  // ---- MAESTRO ----
+  const maestroRows = XLSX.utils.sheet_to_json(maestroSheet, {header:1, defval:null});
+  const products = new Map();
+  for(let i=1;i<maestroRows.length;i++){
+    const r = maestroRows[i];
+    if(!r || r[1]==null || r[1]==='') continue;
+    const sku = String(r[1]).trim();
+    products.set(sku, {
+      sku, familia: (r[0]||'(Sin familia)'), articulo: (r[2]||sku),
+      proveedor: (r[3]||'(Sin proveedor)'), unidad: (r[4]||''),
+      precio: Number(r[5])||0,
+      estado: estadoOf(sku),
+      stock:{}, stockTotal:0, sales:{}, salesTotalByMonth:{}
+    });
+  }
+
+  // ---- STOCK ----
+  const stockRows = XLSX.utils.sheet_to_json(stockSheet, {header:1, defval:null});
+  const stockHeaderRow = stockRows[1] || [];
+  const stockWh = [];
+  for(let c=1;c<stockHeaderRow.length;c++){
+    const v = stockHeaderRow[c];
+    if(v && String(v).trim()!=='') stockWh.push({idx:c, name:String(v).trim()});
+  }
+  const whSet = new Set(stockWh.map(w=>w.name));
+  for(let i=2;i<stockRows.length;i++){
+    const r = stockRows[i];
+    if(!r || r[0]==null || r[0]==='') continue;
+    const sku = String(r[0]).trim();
+    let p = products.get(sku);
+    if(!p){
+      p = {sku, familia:'(Sin maestro)', articulo:sku, proveedor:'(Sin dato)', unidad:'',
+           precio:0, estado:estadoOf(sku), stock:{}, stockTotal:0, sales:{}, salesTotalByMonth:{}};
+      products.set(sku,p);
+    }
+    let tot = 0;
+    stockWh.forEach(w=>{
+      const val = Number(r[w.idx])||0;
+      p.stock[w.name] = (p.stock[w.name]||0) + val;
+      tot += val;
+    });
+    p.stockTotal += tot;
+  }
+
+  // ---- UNIDADES VENDIDAS ----
+  const uvRows = XLSX.utils.sheet_to_json(uvSheet, {header:1, defval:null});
+  const row0 = uvRows[0] || [];
+  const row1 = uvRows[1] || [];
+  const colMeta = [];
+  let currentWh = null;
+  const monthKeySet = new Map();
+  for(let c=1;c<Math.max(row0.length,row1.length);c++){
+    const top = row0[c];
+    const dv = row1[c];
+    let topStr = (top==null)?null:String(top).trim();
+    if(topStr && !/^total/i.test(topStr)){
+      currentWh = topStr;
+      whSet.add(currentWh);
+    }
+    if(dv instanceof Date){
+      const y = dv.getUTCFullYear ? dv.getUTCFullYear() : dv.getFullYear();
+      const m = (dv.getUTCMonth ? dv.getUTCMonth() : dv.getMonth())+1;
+      colMeta[c] = {type:'month', wh: currentWh, year:y, month:m};
+      monthKeySet.set(mkey(y,m), {year:y, month:m});
+    } else {
+      colMeta[c] = {type:'other'};
+    }
+  }
+  for(let i=2;i<uvRows.length;i++){
+    const r = uvRows[i];
+    if(!r || r[0]==null || r[0]==='') continue;
+    const sku = String(r[0]).trim();
+    let p = products.get(sku);
+    if(!p){
+      p = {sku, familia:'(Sin maestro)', articulo:sku, proveedor:'(Sin dato)', unidad:'',
+           precio:0, estado:estadoOf(sku), stock:{}, stockTotal:0, sales:{}, salesTotalByMonth:{}};
+      products.set(sku,p);
+    }
+    for(let c=1;c<colMeta.length;c++){
+      const meta = colMeta[c];
+      if(!meta || meta.type!=='month') continue;
+      const val = Number(r[c])||0;
+      if(!val) continue;
+      const key = mkey(meta.year, meta.month);
+      p.sales[meta.wh] = p.sales[meta.wh] || {};
+      p.sales[meta.wh][key] = (p.sales[meta.wh][key]||0) + val;
+      p.salesTotalByMonth[key] = (p.salesTotalByMonth[key]||0) + val;
+    }
+  }
+
+  const months = Array.from(monthKeySet.entries())
+    .map(([key,v])=>({key, year:v.year, month:v.month, label:monthLabel(v.year,v.month)}))
+    .sort((a,b)=> a.key<b.key?-1:(a.key>b.key?1:0));
+
+  const warehouses = Array.from(whSet).sort();
+  const providers = Array.from(new Set(Array.from(products.values()).map(p=>p.proveedor))).sort();
+  const familias = Array.from(new Set(Array.from(products.values()).map(p=>p.familia))).sort();
+  const years = Array.from(new Set(months.map(m=>m.year))).sort();
+
+  return {products: Array.from(products.values()), warehouses, providers, familias, months, years};
+}
+
+/* ---------------- UI INIT ---------------- */
+function opt(value, label){ const o=document.createElement('option'); o.value=value; o.textContent=label; return o; }
+
+function initUIFromDB(){
+  const selAlm = document.getElementById('fAlmacen');
+  selAlm.innerHTML='';
+  selAlm.appendChild(opt('ALL','Todos (consolidado)'));
+  DB.warehouses.forEach(w=>selAlm.appendChild(opt(w,w)));
+  selAlm.value = state.almacen;
+
+  const selAnio = document.getElementById('fAnio');
+  selAnio.innerHTML='';
+  selAnio.appendChild(opt('ALL','Todos los años'));
+  DB.years.forEach(y=>selAnio.appendChild(opt(y,y)));
+  selAnio.value = state.anio;
+
+  const selProv = document.getElementById('fProveedor');
+  selProv.innerHTML='';
+  selProv.appendChild(opt('ALL','Todos los proveedores'));
+  DB.providers.forEach(p=>selProv.appendChild(opt(p,p)));
+  selProv.value = state.proveedor;
+
+  const selFam = document.getElementById('fFamilia');
+  selFam.innerHTML='';
+  selFam.appendChild(opt('ALL','Todas las familias'));
+  DB.familias.forEach(f=>selFam.appendChild(opt(f,f)));
+  selFam.value = state.familia;
+
+  const selCorte = document.getElementById('fMesCorte');
+  selCorte.innerHTML='';
+  DB.months.forEach(m=>selCorte.appendChild(opt(m.key,m.label)));
+  state.mesCorte = DB.months.length? DB.months[DB.months.length-1].key : null;
+  selCorte.value = state.mesCorte;
+
+  buildClaseChips();
+  buildEstadoChips();
+  buildTableHead();
+}
+
+function buildClaseChips(){
+  const wrap = document.getElementById('claseChips');
+  wrap.innerHTML='';
+  const allBtn = document.createElement('button');
+  allBtn.type='button';
+  allBtn.className='chipbtn all-btn active';
+  allBtn.textContent='Todas las clases';
+  allBtn.addEventListener('click', ()=>{
+    CLASSES.forEach(c=>state.clase[c]=true);
+    wrap.querySelectorAll('.chipbtn').forEach(b=>b.classList.add('active'));
+    state.page=1; renderSummaryAndCharts(); renderTable(); refreshIndicadoresIfActive();
+  });
+  wrap.appendChild(allBtn);
+  CLASSES.forEach(c=>{
+    const btn = document.createElement('button');
+    btn.type='button';
+    btn.className='chipbtn class-'+c+' active';
+    btn.textContent='Clase '+c;
+    btn.addEventListener('click', ()=>{
+      state.clase[c] = !state.clase[c];
+      btn.classList.toggle('active', state.clase[c]);
+      allBtn.classList.remove('active');
+      state.page=1; renderSummaryAndCharts(); renderTable(); refreshIndicadoresIfActive();
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+function buildEstadoChips(){
+  const wrap = document.getElementById('estadoChips');
+  wrap.innerHTML='';
+  const allBtn = document.createElement('button');
+  allBtn.type='button';
+  allBtn.className='chipbtn all-btn active';
+  allBtn.textContent='Todos los estados';
+  allBtn.addEventListener('click', ()=>{
+    Object.keys(state.estado).forEach(e=>state.estado[e]=true);
+    wrap.querySelectorAll('.chipbtn').forEach(b=>b.classList.add('active'));
+    state.page=1; renderSummaryAndCharts(); renderTable(); refreshIndicadoresIfActive();
+  });
+  wrap.appendChild(allBtn);
+  Object.keys(state.estado).forEach(e=>{
+    const btn = document.createElement('button');
+    btn.type='button';
+    btn.className='chipbtn active';
+    btn.textContent=e;
+    btn.addEventListener('click', ()=>{
+      state.estado[e] = !state.estado[e];
+      btn.classList.toggle('active', state.estado[e]);
+      allBtn.classList.remove('active');
+      state.page=1; renderSummaryAndCharts(); renderTable(); refreshIndicadoresIfActive();
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+/* ---------------- EVENT WIRING (static) ---------------- */
+['fAlmacen','fAnio','fProveedor','fFamilia','fMesCorte'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', (e)=>{
+    const map = {fAlmacen:'almacen', fAnio:'anio', fProveedor:'proveedor', fFamilia:'familia', fMesCorte:'mesCorte'};
+    state[map[id]] = e.target.value;
+    state.page=1; recompute();
+  });
+});
+document.getElementById('fMinSinRotar').addEventListener('input', e=>{
+  state.minSinRotar = Number(e.target.value)||0; state.page=1; recompute();
+});
+document.querySelectorAll('#periodBar .pbtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#periodBar .pbtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('customN').value='';
+    if(btn.dataset.n==='all'){ state.periodMode='all'; }
+    else { state.periodMode='last'; state.lastN=Number(btn.dataset.n); }
+    state.page=1; recompute();
+  });
+});
+document.getElementById('customN').addEventListener('input', e=>{
+  const v = Number(e.target.value);
+  if(v>0){
+    document.querySelectorAll('#periodBar .pbtn').forEach(b=>b.classList.remove('active'));
+    state.periodMode='last'; state.lastN=v; state.page=1; recompute();
+  }
+});
+function updateSumIndicator(){
+  const sum = state.shares.aa + state.shares.a + state.shares.b + state.shares.c + state.shares.d;
+  const el = document.getElementById('sumIndicator');
+  el.textContent = 'Suma: '+ (Math.round(sum*100)/100) + '%';
+  el.classList.toggle('bad', Math.abs(sum-100) > 0.01);
+}
+['thAA','thA','thB','thC','thD'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{
+    state.shares.aa = Number(document.getElementById('thAA').value)||0;
+    state.shares.a  = Number(document.getElementById('thA').value)||0;
+    state.shares.b  = Number(document.getElementById('thB').value)||0;
+    state.shares.c  = Number(document.getElementById('thC').value)||0;
+    state.shares.d  = Number(document.getElementById('thD').value)||0;
+    updateSumIndicator();
+    state.page=1; recompute();
+  });
+});
+document.getElementById('searchBox').addEventListener('input', e=>{
+  state.search = e.target.value.trim().toUpperCase(); state.page=1; renderTable();
+});
+document.getElementById('compSearchBox').addEventListener('input', e=>{
+  state.compSearch = e.target.value.trim().toUpperCase(); state.compPage=1; renderComparativaPage();
+});
+document.getElementById('pageSizeSel').addEventListener('change', e=>{
+  state.pageSize = Number(e.target.value); state.page=1; renderTable();
+});
+document.getElementById('resetFilters').addEventListener('click', ()=>{
+  state.almacen='ALL'; state.anio='ALL'; state.proveedor='ALL'; state.familia='ALL';
+  state.minSinRotar=0; state.periodMode='last'; state.lastN=12;
+  state.shares={aa:50,a:30,b:15,c:4,d:1};
+  CLASSES.forEach(c=>state.clase[c]=true);
+  Object.keys(state.estado).forEach(e=>state.estado[e]=true);
+  state.search=''; state.page=1; state.compSearch='';
+  document.getElementById('fAlmacen').value='ALL';
+  document.getElementById('fAnio').value='ALL';
+  document.getElementById('fProveedor').value='ALL';
+  document.getElementById('fFamilia').value='ALL';
+  document.getElementById('fMinSinRotar').value=0;
+  document.getElementById('thAA').value=50; document.getElementById('thA').value=30;
+  document.getElementById('thB').value=15; document.getElementById('thC').value=4; document.getElementById('thD').value=1;
+  updateSumIndicator();
+  document.getElementById('searchBox').value='';
+  document.getElementById('compSearchBox').value='';
+  document.querySelectorAll('#claseChips .chipbtn, #estadoChips .chipbtn').forEach(c=>c.classList.add('active'));
+  document.querySelectorAll('#periodBar .pbtn').forEach(b=>b.classList.remove('active'));
+  document.querySelector('#periodBar .pbtn[data-n="12"]').classList.add('active');
+  document.getElementById('customN').value='';
+  recompute();
+});
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const t = btn.dataset.tab;
+    document.getElementById('tabDetalle').classList.toggle('hidden', t!=='detalle');
+    document.getElementById('tabComparativa').classList.toggle('hidden', t!=='comparativa');
+    document.getElementById('tabIndicadores').classList.toggle('hidden', t!=='indicadores');
+    if(t==='comparativa') renderComparativa();
+    if(t==='indicadores') renderIndicadores();
+  });
+});
+document.getElementById('exportBtn').addEventListener('click', exportToExcel);
+document.getElementById('exportCompBtn').addEventListener('click', exportComparativaToExcel);
+
+/* ---------------- COMPUTE ENGINE ---------------- */
+function getMonthly(p, wh, key){
+  if(wh==='ALL') return p.salesTotalByMonth[key]||0;
+  return (p.sales[wh] && p.sales[wh][key]) || 0;
+}
+function getStockVal(p, wh){
+  if(wh==='ALL') return p.stockTotal;
+  return p.stock[wh]||0;
+}
+
+function getWindowMonths(){
+  const months = DB.months;
+  if(months.length===0) return [];
+  if(state.anio!=='ALL'){
+    return months.filter(m=>String(m.year)===String(state.anio));
+  }
+  const refKey = state.mesCorte || months[months.length-1].key;
+  const refIdx = months.findIndex(m=>m.key===refKey);
+  const endIdx = refIdx>=0?refIdx:months.length-1;
+  if(state.periodMode==='all'){
+    return months.slice(0, endIdx+1);
+  }
+  const n = Math.max(1, state.lastN||12);
+  const startIdx = Math.max(0, endIdx-n+1);
+  return months.slice(startIdx, endIdx+1);
+}
+
+function classify(cumPct){
+  const s = state.shares;
+  const b1 = s.aa;
+  const b2 = b1 + s.a;
+  const b3 = b2 + s.b;
+  const b4 = b3 + s.c;
+  if(cumPct<=b1) return 'AA';
+  if(cumPct<=b2) return 'A';
+  if(cumPct<=b3) return 'B';
+  if(cumPct<=b4) return 'C';
+  return 'D';
+}
+
+let LAST_RESULT = null;
+
+function computeBaseline(whScope){
+  const windowMonths = getWindowMonths();
+  const months = DB.months;
+  const refKey = state.mesCorte || (months.length? months[months.length-1].key : null);
+  const refIdx = months.findIndex(m=>m.key===refKey);
+
+  const filtered = DB.products.filter(p=>{
+    if(state.proveedor!=='ALL' && p.proveedor!==state.proveedor) return false;
+    if(state.familia!=='ALL' && p.familia!==state.familia) return false;
+    if(!state.estado[p.estado]) return false;
+    return true;
+  });
+
+  const rows = filtered.map(p=>{
+    let unidades = 0;
+    windowMonths.forEach(m=>{ unidades += getMonthly(p, whScope, m.key); });
+    const stockVal = getStockVal(p, whScope);
+
+    let lastIdx = -1;
+    for(let i=months.length-1;i>=0;i--){
+      if(getMonthly(p, whScope, months[i].key) > 0){ lastIdx = i; break; }
+    }
+    let ultimaVenta, mesesSinRotar;
+    if(lastIdx===-1){
+      ultimaVenta = 'Nunca';
+      mesesSinRotar = months.length + 1;
+    } else {
+      ultimaVenta = months[lastIdx].label;
+      mesesSinRotar = Math.max(0, (refIdx>=0?refIdx:months.length-1) - lastIdx);
+    }
+    const avgMonthly = windowMonths.length? unidades/windowMonths.length : 0;
+    const cobMeses = avgMonthly>0 ? stockVal/avgMonthly : (stockVal>0? Infinity : 0);
+    const cobDias = (cobMeses===Infinity)? Infinity : cobMeses*30;
+    const oportunidad = stockVal * p.precio;
+
+    const HEALTHY_COB_MONTHS = 6;
+    let suggestedUnits = 0;
+    if(avgMonthly>0 && cobMeses>HEALTHY_COB_MONTHS){
+      suggestedUnits = Math.max(0, stockVal - avgMonthly*HEALTHY_COB_MONTHS);
+    } else if(avgMonthly===0 && stockVal>0){
+      suggestedUnits = stockVal; // nunca rota: se recomienda liquidar todo el stock
+    }
+    const suggestedValue = suggestedUnits * p.precio;
+
+    return {
+      sku:p.sku, articulo:p.articulo, familia:p.familia, proveedor:p.proveedor, unidad:p.unidad,
+      estado:p.estado, precio:p.precio,
+      stock:stockVal, unidades, ultimaVenta, mesesSinRotar,
+      cobMeses, cobDias, oportunidad, avgMonthly, suggestedUnits, suggestedValue,
+      participacion:0, cumParticipacion:0, clase:'D'
+    };
+  });
+
+  rows.sort((a,b)=> b.unidades - a.unidades || (a.sku<b.sku?-1:1));
+  const total = rows.reduce((s,r)=>s+r.unidades,0);
+  let cum = 0;
+  rows.forEach(r=>{
+    r.participacion = total? (r.unidades/total*100) : 0;
+    cum += r.participacion;
+    r.cumParticipacion = total? cum : 100;
+    r.clase = total? classify(r.cumParticipacion) : 'D';
+  });
+
+  return {rows, total, windowMonths, refIdx, months};
+}
+
+function recompute(){
+  const base = computeBaseline(state.almacen);
+  LAST_RESULT = base;
+  // render the table FIRST so a chart-drawing issue can never hide the data
+  renderTable();
+  renderSummaryAndCharts();
+  refreshIndicadoresIfActive();
+  refreshComparativaIfActive();
+}
+
+function refreshIndicadoresIfActive(){
+  const tab = document.getElementById('tabIndicadores');
+  if(tab && !tab.classList.contains('hidden')) renderIndicadores();
+}
+
+function refreshComparativaIfActive(){
+  const tab = document.getElementById('tabComparativa');
+  if(tab && !tab.classList.contains('hidden')) renderComparativa();
+}
+
+function getVisibleRows(){
+  if(!LAST_RESULT) return [];
+  return LAST_RESULT.rows.filter(r=>{
+    if(!state.estado[r.estado]) return false;
+    if(!state.clase[r.clase]) return false;
+    if(r.mesesSinRotar < state.minSinRotar) return false;
+    if(state.search){
+      const s = state.search;
+      if(!r.sku.toUpperCase().includes(s) && !String(r.articulo).toUpperCase().includes(s)) return false;
+    }
+    return true;
+  });
+}
+
+/* ---------------- RENDER: SUMMARY + RACKBAR + CHARTS ---------------- */
+function renderSummaryAndCharts(){
+  try{
+    const visible = getVisibleRows();
+    const count = visible.length;
+    const sumUnidades = visible.reduce((s,r)=>s+r.unidades,0);
+    const sumStock = visible.reduce((s,r)=>s+r.stock,0);
+    const sumOport = visible.reduce((s,r)=>s+r.oportunidad,0);
+
+    const baselineCount = LAST_RESULT.rows.length || 1;
+    const baselineStock = LAST_RESULT.rows.reduce((s,r)=>s+r.stock,0);
+    const baselineOport = LAST_RESULT.rows.reduce((s,r)=>s+r.oportunidad,0);
+    const baselineUnidades = LAST_RESULT.total;
+
+    const pctUnidades = baselineUnidades? (sumUnidades/baselineUnidades*100) : 0;
+    const pctStock = baselineStock? (sumStock/baselineStock*100) : 0;
+    const pctOport = baselineOport? (sumOport/baselineOport*100) : 0;
+    const pctCount = baselineCount? (count/baselineCount*100) : 0;
+
+    const cards = [
+      {label:'SKU en el alcance', value: count.toLocaleString('es-BO'), sub: fmtNum(pctCount,1)+'% de '+LAST_RESULT.rows.length.toLocaleString('es-BO')+' SKU totales'},
+      {label:'Unidades vendidas (periodo)', value: fmtNum(sumUnidades), sub: fmtNum(pctUnidades,1)+'% del total · '+LAST_RESULT.windowMonths.length+' mes(es)'},
+      {label:'Stock total (unidades)', value: fmtNum(sumStock), sub: fmtNum(pctStock,1)+'% del stock total del alcance'},
+      {label:'Oportunidad de venta', value: fmtMoney(sumOport), sub: fmtNum(pctOport,1)+'% de '+fmtMoney(baselineOport)+' en total'},
+    ];
+    const grid = document.getElementById('summaryCards');
+    grid.innerHTML = cards.map(c=>`<div class="card"><div class="label">${c.label}</div><div class="value">${c.value}</div><div class="sub">${c.sub}</div></div>`).join('');
+
+    const dist = {};
+    CLASSES.forEach(c=>dist[c]={count:0, unidades:0});
+    LAST_RESULT.rows.forEach(r=>{ dist[r.clase].count++; dist[r.clase].unidades += r.unidades; });
+    const totalCount = LAST_RESULT.rows.length || 1;
+    const track = document.getElementById('rackTrack');
+    track.innerHTML = CLASSES.map(c=>{
+      const pct = (dist[c].count/totalCount*100);
+      if(pct<=0) return '';
+      return `<div class="rackbar-seg" style="width:${pct}%;background:${CLASS_COLORS[c]}" title="Clase ${c}: ${dist[c].count} SKU">${pct>5?c:''}</div>`;
+    }).join('');
+    const legend = document.getElementById('rackLegend');
+    legend.innerHTML = CLASSES.map(c=>`<div class="item"><span class="dot" style="background:${CLASS_COLORS[c]}"></span>Clase ${c}: ${dist[c].count.toLocaleString('es-BO')} SKU (${fmtNum(dist[c].count/totalCount*100,1)}%) · ${fmtNum(dist[c].unidades)} uds.</div>`).join('');
+
+    renderParetoSVG();
+    renderDonut(dist, totalCount);
+  }catch(err){
+    console.error('Error al dibujar resumen/gráficos:', err);
+  }
+}
+
+function renderParetoSVG(){
+  const el = document.getElementById('paretoChart');
+  const top = LAST_RESULT.rows.slice(0,20);
+  if(top.length===0){ el.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-faint);font-size:12.5px;">Sin datos para graficar con los filtros actuales</div>'; return; }
+
+  const W=760, H=320, padL=56, padR=46, padT=18, padB=64;
+  const plotW = W-padL-padR, plotH = H-padT-padB;
+  const maxVal = Math.max(...top.map(r=>r.unidades), 1);
+  const n = top.length;
+  const bw = plotW/n * 0.62;
+  const gap = plotW/n;
+
+  let bars='', labels='', linePts=[];
+  top.forEach((r,i)=>{
+    const x = padL + i*gap + (gap-bw)/2;
+    const bh = (r.unidades/maxVal) * plotH;
+    const y = padT + (plotH-bh);
+    bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${CLASS_COLORS[r.clase]}" rx="2"><title>${r.sku}: ${fmtNum(r.unidades)} uds. (${r.clase})</title></rect>`;
+    labels += `<text x="${(x+bw/2).toFixed(1)}" y="${H-padB+16}" font-size="9" fill="#8993a1" text-anchor="end" transform="rotate(-55 ${(x+bw/2).toFixed(1)} ${H-padB+16})">${r.sku}</text>`;
+    const lx = padL + i*gap + gap/2;
+    const ly = padT + (plotH - (r.cumParticipacion/100)*plotH);
+    linePts.push(lx.toFixed(1)+','+ly.toFixed(1));
+  });
+
+  // y axis gridlines (left = units)
+  let grid='';
+  for(let g=0; g<=4; g++){
+    const gy = padT + plotH - (g/4)*plotH;
+    const val = Math.round(maxVal*g/4);
+    grid += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W-padR}" y2="${gy.toFixed(1)}" stroke="#e8eaed" stroke-width="1"/>`;
+    grid += `<text x="${padL-8}" y="${(gy+3).toFixed(1)}" font-size="9" fill="#8993a1" text-anchor="end">${fmtNum(val)}</text>`;
+    const pctVal = g*25;
+    grid += `<text x="${W-padR+8}" y="${(gy+3).toFixed(1)}" font-size="9" fill="#8993a1" text-anchor="start">${pctVal}%</text>`;
+  }
+
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;font-family:'IBM Plex Mono',monospace;">
+    ${grid}
+    ${bars}
+    <polyline points="${linePts.join(' ')}" fill="none" stroke="#1b232c" stroke-width="2"/>
+    ${linePts.map(p=>{const [x,y]=p.split(','); return `<circle cx="${x}" cy="${y}" r="2.5" fill="#1b232c"/>`;}).join('')}
+    ${labels}
+  </svg>`;
+  el.innerHTML = svg;
+}
+
+function renderDonut(dist, totalCount){
+  const donut = document.getElementById('donutChart');
+  let acc = 0;
+  const stops = [];
+  CLASSES.forEach(c=>{
+    const pct = dist[c].count/totalCount*100;
+    const start = acc, end = acc+pct;
+    stops.push(`${CLASS_COLORS[c]} ${start.toFixed(2)}% ${end.toFixed(2)}%`);
+    acc = end;
+  });
+  donut.style.background = totalCount? `conic-gradient(${stops.join(', ')})` : '#e8eaed';
+  document.getElementById('donutTotal').textContent = totalCount.toLocaleString('es-BO');
+  const legend = document.getElementById('donutLegend');
+  legend.innerHTML = CLASSES.map(c=>`<div class="item"><span class="left"><span class="dot" style="background:${CLASS_COLORS[c]}"></span>Clase ${c}</span><b style="font-family:var(--mono)">${dist[c].count.toLocaleString('es-BO')} (${fmtNum(dist[c].count/totalCount*100,1)}%)</b></div>`).join('');
+}
+
+/* ---------------- RENDER: MAIN TABLE ---------------- */
+function recencyColor(mesesSinRotar){
+  if(mesesSinRotar<=1) return '#1f9d73';
+  if(mesesSinRotar<=3) return '#6a9d3f';
+  if(mesesSinRotar<=6) return '#c9701a';
+  if(mesesSinRotar<=12) return '#c1502c';
+  return '#b3261e';
+}
+function coverageColor(cobMeses){
+  if(cobMeses===Infinity) return '#b3261e';
+  if(cobMeses<=6) return '#1f9d73';
+  if(cobMeses<=12) return '#c9701a';
+  if(cobMeses<=24) return '#c1502c';
+  return '#b3261e';
+}
+
+const COLS = [
+  {key:'sku', label:'SKU'}, {key:'articulo', label:'Artículo', txt:true}, {key:'familia', label:'Familia', txt:true},
+  {key:'proveedor', label:'Proveedor', txt:true}, {key:'unidad', label:'UM'},
+  {key:'estado', label:'Estado'},
+  {key:'stock', label:'Stock'}, {key:'unidades', label:'Uds. vendidas'},
+  {key:'participacion', label:'% Part.'}, {key:'cumParticipacion', label:'% Acum.'},
+  {key:'clase', label:'Clase'}, {key:'ultimaVenta', label:'Última venta'},
+  {key:'mesesSinRotar', label:'Meses sin rotar'}, {key:'cobMeses', label:'Cobertura (meses)'},
+  {key:'cobDias', label:'Cobertura (días)'}, {key:'precio', label:'Precio unitario (Bs.)'},
+  {key:'oportunidad', label:'Oport. venta (Bs.)'}, {key:'avgMonthly', label:'Uds. venta prom. mensual'},
+  {key:'suggestedUnits', label:'Uds. a vender (cobertura ≤6m)'}, {key:'suggestedValue', label:'Valor de esas unidades (Bs.)'}
+];
+
+function buildTableHead(){
+  const tr = document.getElementById('mainTableHead');
+  tr.innerHTML = COLS.map(c=>`<th data-key="${c.key}">${c.label}</th>`).join('');
+  tr.querySelectorAll('th').forEach(th=>{
+    th.addEventListener('click', ()=>{
+      const k = th.dataset.key;
+      if(state.sortKey===k) state.sortDir = state.sortDir==='asc'?'desc':'asc';
+      else { state.sortKey=k; state.sortDir = (k==='sku'||k==='articulo'||k==='familia'||k==='proveedor')?'asc':'desc'; }
+      renderTable();
+    });
+  });
+}
+
+function sortRows(rows){
+  const k = state.sortKey, dir = state.sortDir==='asc'?1:-1;
+  return rows.slice().sort((a,b)=>{
+    let av=a[k], bv=b[k];
+    if(av===Infinity) av=1e15; if(bv===Infinity) bv=1e15;
+    if(typeof av==='string') return av.localeCompare(bv)*dir;
+    return (av-bv)*dir;
+  });
+}
+
+function renderTable(){
+  if(!LAST_RESULT) return;
+  const visible = sortRows(getVisibleRows());
+  const totalRows = visible.length;
+  const pageSize = state.pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows/pageSize));
+  if(state.page>totalPages) state.page = totalPages;
+  const startI = (state.page-1)*pageSize;
+  const pageRows = visible.slice(startI, startI+pageSize);
+
+  document.querySelectorAll('#mainTableHead th').forEach(th=>{
+    th.classList.toggle('sorted', th.dataset.key===state.sortKey);
+    th.classList.toggle('asc', th.dataset.key===state.sortKey && state.sortDir==='asc');
+  });
+
+  const body = document.getElementById('mainTableBody');
+  body.innerHTML = pageRows.map(r=>`
+    <tr>
+      <td>${r.sku}</td>
+      <td class="txt">${r.articulo}</td>
+      <td class="txt">${r.familia}</td>
+      <td class="txt">${r.proveedor}</td>
+      <td>${r.unidad}</td>
+      <td><span class="badge-est est-${r.estado}">${r.estado}</span></td>
+      <td>${fmtNum(r.stock)}</td>
+      <td>${fmtNum(r.unidades)}</td>
+      <td>${fmtNum(r.participacion,1)}%</td>
+      <td>${fmtNum(r.cumParticipacion,1)}%</td>
+      <td><span class="badge badge-${r.clase}">${r.clase}</span></td>
+      <td style="color:${recencyColor(r.mesesSinRotar)};font-weight:700;">${r.ultimaVenta}</td>
+      <td class="${r.mesesSinRotar>=6?'coverage-flag':''}">${r.mesesSinRotar>DB.months.length?'Nunca':r.mesesSinRotar}</td>
+      <td style="color:${coverageColor(r.cobMeses)};font-weight:700;">${r.cobMeses===Infinity?'∞':fmtNum(r.cobMeses,1)}</td>
+      <td style="color:${coverageColor(r.cobMeses)};font-weight:700;">${r.cobDias===Infinity?'∞':fmtNum(r.cobDias,0)}</td>
+      <td>${fmtMoney(r.precio)}</td>
+      <td>${fmtMoney(r.oportunidad)}</td>
+      <td>${fmtNum(r.avgMonthly,1)}</td>
+      <td>${fmtNum(r.suggestedUnits,0)}</td>
+      <td>${fmtMoney(r.suggestedValue)}</td>
+    </tr>`).join('');
+
+  document.getElementById('pgInfo').textContent = totalRows? `Mostrando ${startI+1}–${Math.min(startI+pageSize,totalRows)} de ${totalRows.toLocaleString('es-BO')} SKU` : 'Sin resultados con los filtros actuales';
+  const pgBtns = document.getElementById('pgBtns');
+  let html = `<button class="pgbtn" ${state.page<=1?'disabled':''} data-p="prev">‹ Anterior</button>`;
+  html += `<span style="padding:6px 10px;">Página ${state.page} / ${totalPages}</span>`;
+  html += `<button class="pgbtn" ${state.page>=totalPages?'disabled':''} data-p="next">Siguiente ›</button>`;
+  pgBtns.innerHTML = html;
+  pgBtns.querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      if(b.dataset.p==='prev' && state.page>1) state.page--;
+      if(b.dataset.p==='next' && state.page<totalPages) state.page++;
+      renderTable();
+    });
+  });
+}
+
+/* ---------------- RENDER: INDICADORES Y KPI ADICIONALES ---------------- */
+function getScopeRows(){
+  // same scope as Detalle (Almacén/Año/Proveedor/Familia/Periodo/Estado)
+  // but ignoring the Clase, "Mín. meses sin rotar" and search filters —
+  // this tab is meant to show the full picture of the chosen scope.
+  if(!LAST_RESULT) return [];
+  return LAST_RESULT.rows.filter(r=>state.estado[r.estado]);
+}
+
+function computeValorPorAlmacen(){
+  if(!DB) return [];
+  const filtered = DB.products.filter(p=>{
+    if(state.proveedor!=='ALL' && p.proveedor!==state.proveedor) return false;
+    if(state.familia!=='ALL' && p.familia!==state.familia) return false;
+    if(!state.estado[p.estado]) return false;
+    return true;
+  });
+  const totals = {};
+  DB.warehouses.forEach(w=>totals[w]=0);
+  filtered.forEach(p=>{
+    DB.warehouses.forEach(w=>{ totals[w] += (p.stock[w]||0) * p.precio; });
+  });
+  return DB.warehouses.map(w=>({label:w, value:totals[w]})).sort((a,b)=>b.value-a.value);
+}
+
+function computeTopProveedores(rows, n){
+  const totals = {};
+  rows.forEach(r=>{ totals[r.proveedor] = (totals[r.proveedor]||0) + r.oportunidad; });
+  return Object.entries(totals).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value).slice(0,n);
+}
+
+function computeAgingBuckets(rows){
+  const buckets = [
+    {label:'0–3 meses', min:0, max:3},
+    {label:'3–6 meses', min:3, max:6},
+    {label:'6–12 meses', min:6, max:12},
+    {label:'12–18 meses', min:12, max:18},
+    {label:'+18 meses / nunca', min:18, max:Infinity},
+  ];
+  return buckets.map(b=>({
+    label:b.label,
+    value: rows.filter(r=> r.mesesSinRotar>=b.min && r.mesesSinRotar<b.max).length
+  }));
+}
+
+function renderHBarChart(containerId, data, opts){
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  if(!data.length || data.every(d=>d.value<=0)){
+    el.innerHTML = '<div class="chart-empty">Sin datos para este alcance</div>';
+    return;
+  }
+  const maxV = Math.max(...data.map(d=>d.value), 1);
+  el.innerHTML = data.map(d=>{
+    const pct = Math.max(1, d.value/maxV*100);
+    const valStr = opts.fmt ? opts.fmt(d.value) : fmtNum(d.value);
+    return `<div class="hbar-row">
+      <div class="hbar-label" title="${d.label}">${d.label}</div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${pct.toFixed(1)}%;background:${opts.color||'var(--steel)'}"></div></div>
+      <div class="hbar-value">${valStr}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderIndicadores(){
+  if(!DB || !LAST_RESULT) return;
+  try{
+    const rows = getScopeRows();
+    const totalValor = rows.reduce((s,r)=>s+r.oportunidad,0);
+    const valorClaseD = rows.filter(r=>r.clase==='D').reduce((s,r)=>s+r.oportunidad,0);
+    const nuncaRows = rows.filter(r=>r.ultimaVenta==='Nunca');
+    const valorNunca = nuncaRows.reduce((s,r)=>s+r.oportunidad,0);
+    const quiebreRows = rows.filter(r=>r.stock<=0 && r.unidades>0);
+    const finitos = rows.filter(r=>r.cobMeses!==Infinity && r.cobMeses>0);
+    const coberturaProm = finitos.length? finitos.reduce((s,r)=>s+r.cobMeses,0)/finitos.length : 0;
+    const rotAnual = coberturaProm>0 ? (12/coberturaProm) : 0;
+    const aaARows = rows.filter(r=>r.clase==='AA'||r.clase==='A');
+    const totalUnidadesScope = rows.reduce((s,r)=>s+r.unidades,0);
+    const pctSkuAAA = rows.length? (aaARows.length/rows.length*100) : 0;
+    const pctVentaAAA = totalUnidadesScope? (aaARows.reduce((s,r)=>s+r.unidades,0)/totalUnidadesScope*100) : 0;
+    const noBuenoRows = LAST_RESULT.rows.filter(r=>r.estado!=='Bueno');
+    const valorNoBueno = noBuenoRows.reduce((s,r)=>s+r.oportunidad,0);
+    const sobreStockRows = rows.filter(r=>r.cobMeses!==Infinity && r.cobMeses>12);
+    const valorSobreStock = sobreStockRows.reduce((s,r)=>s+r.oportunidad,0);
+
+    const kpis = [
+      {label:'Inventario valorizado (alcance actual)', value: fmtMoney(totalValor), sub: rows.length.toLocaleString('es-BO')+' SKU en el alcance'},
+      {label:'Valor en riesgo · Clase D', value: fmtMoney(valorClaseD), sub: (totalValor?fmtNum(valorClaseD/totalValor*100,1):'0')+'% del inventario valorizado'},
+      {label:'SKU que nunca han rotado', value: nuncaRows.length.toLocaleString('es-BO'), sub: fmtMoney(valorNunca)+' en stock detenido'},
+      {label:'SKU en quiebre de stock', value: quiebreRows.length.toLocaleString('es-BO'), sub:'stock en 0 con ventas en el periodo analizado'},
+      {label:'Cobertura promedio', value: coberturaProm? fmtNum(coberturaProm,1)+' meses':'—', sub:'solo SKU con rotación (excluye stock parado)'},
+      {label:'Rotación anualizada estimada', value: rotAnual? fmtNum(rotAnual,1)+'x / año':'—', sub:'12 ÷ cobertura promedio'},
+      {label:'Concentración de ventas (Pareto)', value: fmtNum(pctSkuAAA,1)+'% de los SKU', sub: 'generan '+fmtNum(pctVentaAAA,1)+'% de las unidades vendidas (Clase AA+A)'},
+      {label:'Valor en estado no "Bueno"', value: fmtMoney(valorNoBueno), sub:'Dañado + Malo + Vencido, sin importar el filtro de Estado'},
+      {label:'SKU con sobre-stock (cobertura > 12 m)', value: sobreStockRows.length.toLocaleString('es-BO'), sub: fmtMoney(valorSobreStock)+' en exceso de inventario'},
+    ];
+    document.getElementById('kpiGrid').innerHTML = kpis.map(k=>`<div class="card"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="sub">${k.sub}</div></div>`).join('');
+
+    renderHBarChart('chartValorAlmacen', computeValorPorAlmacen(), {color:'var(--steel)', fmt:fmtMoney});
+    renderHBarChart('chartAging', computeAgingBuckets(rows), {color:'var(--amber)', fmt:(v)=>fmtNum(v)+' SKU'});
+    renderHBarChart('chartTopProveedores', computeTopProveedores(rows,10), {color:'var(--teal)', fmt:fmtMoney});
+  }catch(err){
+    console.error('Error al dibujar Indicadores:', err);
+  }
+}
+
+/* ---------------- RENDER: COMPARATIVA POR ALMACEN ---------------- */
+let COMP_CACHE = null;
+
+function computeComparativa(){
+  const perWh = {};
+  DB.warehouses.forEach(w=>{
+    const res = computeBaseline(w);
+    const map = {};
+    res.rows.forEach(r=>{ map[r.sku] = r.clase; });
+    perWh[w] = map;
+  });
+  const baseRows = computeBaseline('ALL').rows.filter(r=>state.estado[r.estado]);
+  const rows = baseRows.map(r=>{
+    const perClass = {};
+    DB.warehouses.forEach(w=>{ perClass[w] = perWh[w][r.sku] || '—'; });
+    return {sku:r.sku, articulo:r.articulo, claseGeneral:r.clase, perClass};
+  });
+  return rows;
+}
+
+function renderComparativa(){
+  if(!DB) return;
+  const thead = document.getElementById('compTableHead');
+  thead.innerHTML = '<th>SKU</th><th>Artículo</th><th>Clase consolidada</th>' +
+     DB.warehouses.map(w=>`<th>${w}</th>`).join('');
+
+  COMP_CACHE = computeComparativa();
+  renderComparativaPage();
+}
+
+function renderComparativaPage(){
+  let rows = COMP_CACHE || [];
+  if(state.compSearch){
+    const s = state.compSearch;
+    rows = rows.filter(r=> (r.sku && r.sku.toUpperCase().includes(s)) || (r.articulo && r.articulo.toUpperCase().includes(s)) );
+  }
+  const pageSize = 100;
+  const totalPages = Math.max(1, Math.ceil(rows.length/pageSize));
+  if(state.compPage>totalPages) state.compPage=totalPages;
+  const startI = (state.compPage-1)*pageSize;
+  const pageRows = rows.slice(startI, startI+pageSize);
+
+  const body = document.getElementById('compTableBody');
+  body.innerHTML = pageRows.map(r=>`
+    <tr>
+      <td>${r.sku}</td>
+      <td class="txt">${r.articulo}</td>
+      <td><span class="badge badge-${r.claseGeneral}">${r.claseGeneral}</span></td>
+      ${DB.warehouses.map(w=>{
+        const c = r.perClass[w];
+        return c==='—' ? `<td class="dim">—</td>` : `<td><span class="badge badge-${c}">${c}</span></td>`;
+      }).join('')}
+    </tr>`).join('');
+
+  document.getElementById('pgInfoComp').textContent = rows.length? `Mostrando ${startI+1}–${Math.min(startI+pageSize,rows.length)} de ${rows.length.toLocaleString('es-BO')} SKU` : 'Sin resultados';
+  const pgBtns = document.getElementById('pgBtnsComp');
+  let html = `<button class="pgbtn" ${state.compPage<=1?'disabled':''} data-p="prev">‹ Anterior</button>`;
+  html += `<span style="padding:6px 10px;">Página ${state.compPage} / ${totalPages}</span>`;
+  html += `<button class="pgbtn" ${state.compPage>=totalPages?'disabled':''} data-p="next">Siguiente ›</button>`;
+  pgBtns.innerHTML = html;
+  pgBtns.querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      if(b.dataset.p==='prev' && state.compPage>1) state.compPage--;
+      if(b.dataset.p==='next' && state.compPage<totalPages) state.compPage++;
+      renderComparativaPage();
+    });
+  });
+}
+
+/* ---------------- EXPORT TO EXCEL ---------------- */
+function currentScopeLabel(){ return state.almacen==='ALL'?'Consolidado':state.almacen; }
+
+function filtInfoRows(){
+  return [
+    ['Alcance exportado', ''],
+    ['Almacén', currentScopeLabel()],
+    ['Año', state.anio],
+    ['Proveedor', state.proveedor],
+    ['Familia', state.familia],
+    ['Periodo', state.periodMode==='all'?'Todo el histórico':('Últimos '+state.lastN+' meses')],
+    ['Mes de corte', state.mesCorte],
+    ['AA %', state.shares.aa], ['A %', state.shares.a], ['B %', state.shares.b], ['C %', state.shares.c], ['D %', state.shares.d],
+    ['Clases incluidas', CLASSES.filter(c=>state.clase[c]).join(', ')],
+    ['Estados incluidos', Object.keys(state.estado).filter(e=>state.estado[e]).join(', ')],
+    ['Mín. meses sin rotar', state.minSinRotar],
+    ['Fecha de exportación', new Date().toLocaleString('es-BO')]
+  ];
+}
+
+function exportToExcel(){
+  if(!LAST_RESULT) return;
+  const rows = sortRows(getVisibleRows());
+  const data = rows.map(r=>({
+    'SKU': r.sku, 'Artículo': r.articulo, 'Familia': r.familia, 'Proveedor': r.proveedor, 'UM': r.unidad,
+    'Estado': r.estado, 'Stock': r.stock, 'Unidades Vendidas (periodo)': r.unidades,
+    '% Participación': Number(r.participacion.toFixed(2)), '% Participación Acumulada': Number(r.cumParticipacion.toFixed(2)),
+    'Clase ABC': r.clase, 'Última Venta': r.ultimaVenta,
+    'Meses sin rotar': r.mesesSinRotar>DB.months.length?'Nunca':r.mesesSinRotar,
+    'Cobertura (meses)': r.cobMeses===Infinity?'∞':Number(r.cobMeses.toFixed(2)),
+    'Cobertura (días)': r.cobDias===Infinity?'∞':Number(r.cobDias.toFixed(0)),
+    'Precio Unitario (Bs.)': r.precio,
+    'Oportunidad de Venta (Bs.)': Number(r.oportunidad.toFixed(2)),
+    'Uds. Venta Promedio Mensual': Number(r.avgMonthly.toFixed(2)),
+    'Uds. a Vender (cobertura saludable ≤6m)': Number(r.suggestedUnits.toFixed(0)),
+    'Valor de Uds. Sugeridas (Bs.)': Number(r.suggestedValue.toFixed(2))
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [{wch:12},{wch:38},{wch:16},{wch:22},{wch:8},{wch:10},{wch:10},{wch:16},{wch:12},{wch:14},{wch:9},{wch:14},{wch:14},{wch:14},{wch:12},{wch:14},{wch:20},{wch:18},{wch:20},{wch:18}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'ABC Rotacion');
+  const ws2 = XLSX.utils.aoa_to_sheet(filtInfoRows());
+  ws2['!cols'] = [{wch:24},{wch:30}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Filtros aplicados');
+  XLSX.writeFile(wb, 'ABC_Rotacion_'+currentScopeLabel().replace(/[^a-zA-Z0-9]/g,'')+'_'+(state.mesCorte||'')+'.xlsx');
+}
+
+function exportComparativaToExcel(){
+  if(!DB) return;
+  if(!COMP_CACHE) COMP_CACHE = computeComparativa();
+  const data = COMP_CACHE.map(r=>{
+    const row = {'SKU': r.sku, 'Artículo': r.articulo, 'Clase Consolidada': r.claseGeneral};
+    DB.warehouses.forEach(w=>{ row[w] = r.perClass[w]; });
+    return row;
+  });
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [{wch:12},{wch:38},{wch:16}].concat(DB.warehouses.map(()=>({wch:10})));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Comparativa Almacenes');
+  const ws2 = XLSX.utils.aoa_to_sheet(filtInfoRows());
+  ws2['!cols'] = [{wch:24},{wch:30}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Filtros aplicados');
+  XLSX.writeFile(wb, 'Comparativa_ABC_por_Almacen_'+(state.mesCorte||'')+'.xlsx');
+}
+</script>
+</body>
+</html>
